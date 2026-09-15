@@ -1,0 +1,82 @@
+name: CI
+
+run-name: >-
+  ${{
+    github.event_name == 'pull_request' &&
+    format('CI • PR #{0} • {1} -> {2} • Attempt #{3}', 
+      github.event.pull_request.number, 
+      github.event.pull_request.head.ref, 
+      github.event.pull_request.base.ref, 
+      github.run_attempt
+    ) ||
+    github.event_name == 'workflow_dispatch' &&
+      format('CI • Manual • {0} • Attempt #{1}', 
+        github.ref_name, 
+        github.run_attempt
+      ) ||
+    format('CI • Push • {0} • Attempt #{1}', 
+      github.ref_name, 
+      github.run_attempt
+    )
+  }}
+
+# Define what triggers the workflow
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths-ignore:
+      - '**.md'
+      - '**.yml'
+      - '**.yaml'
+      - '**.json'
+      - '**.xml'
+      - '**.config'
+      - '**.editorconfig'
+      - '**.gitignore'
+      - '**.gitattributes'
+      - '.github/**'
+
+  pull_request:
+    branches: [ "main", "master" ]
+
+  workflow_dispatch:
+
+# Cancel any workflows already in progress if new commits are pushed to the same branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Cancel older in-progress runs for PR updates; keep manual dispatch runs stable
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Permissions required by this workflow
+permissions:
+  pull-requests: write
+  contents: write
+  checks: write
+  actions: read
+  packages: write
+  id-token: write
+  attestations: write
+
+# The work the workflow will perform
+jobs:
+  resolve-config:
+    name: Resolve Config
+    uses: xplor-pay/github-actions/.github/workflows/parse-workflow-config-reusable.yml@main
+
+  detect-node:
+    name: Detect Node.js Version
+    uses: xplor-pay/github-actions/.github/workflows/node-setup.yml@main
+
+  # Build and test the code using the dynamically determined Node.js version
+  build:
+    name: Continuous Integration
+    needs: [ resolve-config, detect-node ]
+    uses: xplor-pay/github-actions/.github/workflows/node-ci-reusable.yml@main
+    with:
+      node_version: ${{ needs.detect-node.outputs.node_version }}
+      skip_unit_tests: ${{ fromJSON(needs.resolve-config.outputs.skip_unit_tests || 'false') }}
+      skip_linting: ${{ fromJSON(needs.resolve-config.outputs.skip_linting || 'false') }}
+      continue_on_linting_error: ${{ fromJson(needs.resolve-config.outputs.continue_on_linting_error || 'false') }}
+    secrets:
+      PACKAGE_READER_PAT_TOKEN: ${{ secrets.PACKAGE_READER_PAT_TOKEN }}
+
