@@ -10,9 +10,9 @@ updates:
     directory: "/"
     schedule:
       interval: "cron"
-      cronjob: "0 20 8-14 * 0" # Runs at 8:00 PM Central on the second Sunday of every month
+      cronjob: "0 3 11 1,4,7,10 *" # Quarterly stagger for this repository, America/Chicago
       timezone: "America/Chicago"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
     
     groups:
       actions-major-updates:
@@ -29,12 +29,14 @@ updates:
           - "patch"
   
   - package-ecosystem: "npm"
-    directory: "/"
+    directories:
+      - "/"
+      - "/examples"
     schedule:
       interval: "cron"
-      cronjob: "0 0 8-14 * 1" # Runs at 12:00 AM Central on the second Monday of every month
+      cronjob: "0 5 11 1,4,7,10 *" # Quarterly stagger for this repository, America/Chicago
       timezone: "America/Chicago"
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 5
 
     groups:
       node-major-updates:
